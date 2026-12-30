@@ -1,0 +1,13 @@
+out/
+node_modules/
+__pycache__/
+*.pyc
+tests/browser/local/postgrest
+tests/browser/local/package*.json
+*.log
+# real company data never goes in the repository
+*backup*.json
+universal-data-*.json
+acc_test.json
+*.xlsx
+.env

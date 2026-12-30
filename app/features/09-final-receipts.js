@@ -1,0 +1,4 @@
+
+/* invoices and receipts corrected from the issued invoices are final: uploading the installments sheet again leaves them alone */
+const _dif9=diffPaid;diffPaid=async function(rows){const d=await _dif9(rows),fx=(c,i)=>byId(c,i)?.fixed,n=d.inv.length+d.pay.length+d.del.length;const ks=new Set([...d.inv.filter(i=>fx('invoices',i.id)).map(i=>i.id.slice(3)),...d.pay.filter(p=>fx('payments',p.id)).map(p=>p.id.slice(3)),...d.del.filter(x=>fx('payments',x)).map(x=>x.slice(3))]);
+  d.inv=d.inv.filter(i=>!fx('invoices',i.id));d.pay=d.pay.filter(p=>!fx('payments',p.id)&&!fx('invoices',p.invoiceId));d.del=d.del.filter(x=>!fx('payments',x));if(n!==d.inv.length+d.pay.length+d.del.length){d.items=d.items.filter(x=>![...ks].some(k=>k.endsWith(x.ym)&&byId('customers',k.slice(0,-8))?.name===x.cu));d.skipped.push('شهور مصححة من الفواتير الأصلية ('+ks.size+') بقيت كما هي')}return d};

@@ -1,0 +1,25 @@
+
+/* ===== year lock: once a year is closed nothing dated in it can be saved or deleted ===== */
+const LKC={invoices:o=>o.date,payments:o=>o.date,expenses:o=>o.date,fines:o=>o.date,entries:o=>o.date,journal:o=>o.date,contracts:o=>o.closed?(o.returnAt||o.end):''};
+const lockTo=()=>S.lockTo||'',lkd=(col,o)=>{const f=LKC[col];return f&&o?isoD(f(o)||''):''};
+const isLk=(col,o)=>{const l=lockTo(),d=lkd(col,o);return !!(l&&d&&d<=l)};
+const lkMsg=()=>'السنة مقفلة حتى '+fmtD(lockTo())+'. لا يمكن حفظ أو حذف مستند بتاريخ قبل '+fmtD(dayAfter(lockTo()))+'.';
+const _put11=put;put=async function(col,obj){if(isLk(col,obj)||isLk(col,obj&&obj.id&&byId(col,obj.id))){toast(lkMsg());throw new Error('locked')}return _put11(col,obj)};
+const _del11=del;del=async function(col,id){if(isLk(col,byId(col,id))){toast(lkMsg());throw new Error('locked')}return _del11(col,id)};
+const _bulk11=bulk;bulk=async function(obj){if(lockTo())for(const c of Object.keys(obj||{}))for(const o of(Array.isArray(obj[c])?obj[c]:[]))if(isLk(c,o)||isLk(c,o&&o.id&&byId(c,o.id))){toast(lkMsg());throw new Error('locked')}return _bulk11(obj)};
+const _allow11=allow;allow=function(a){return a==='yearLock'||a==='yearOpen'?canWrite&&isAdmin():_allow11(a)};
+function yrSum(y){const m=moves(y+'-01-01',y+'-12-31');let d=0,c=0,rv=0,ex=0;for(const[k,[a,b]]of Object.entries(m)){d+=a;c+=b;const t=acc(k)?.type;if(t==='rev')rv+=b-a;if(t==='exp')ex+=a-b}
+  const td=y+'-12-31',open=D.invoices.filter(i=>String(i.date).slice(0,4)===String(y)&&invTot(i)-invPaid(i)>0.005),kOpen=D.contracts.filter(k=>!k.lease&&!k.closed&&isoD(k.start).slice(0,4)<=String(y)&&isoD(k.end)<=td);
+  return{bal:Math.abs(d-c)<.01,rv,ex,net:rv-ex,open:open.length,openAmt:open.reduce((s,i)=>s+invTot(i)-invPaid(i),0),kOpen:kOpen.length}}
+TABS.splice(TABS.length-1,0,['close','إقفال السنة']);
+AT.close=function(){const l=lockTo(),ly=l?+l.slice(0,4):0,cy=+today().slice(0,4),ys=[...new Set([...GL().map(e=>+e.d.slice(0,4)),...D.invoices.map(i=>+String(i.date).slice(0,4))])].filter(y=>y>1990&&y<cy).sort((a,b)=>a-b),next=ys.find(y=>y>ly),ad=allow('yearLock');
+  const row=y=>{const s=yrSum(y),lk=y<=ly;return `<tr><td class="num"><b>${y}</b></td><td class="r">${M(s.rv)}</td><td class="r">${M(s.ex)}</td><td class="r">${neg(s.net)}</td><td>${s.bal?'<span class="pill">متوازن</span>':'<span class="pill r">غير متوازن</span>'}</td><td>${s.open?`<span class="pill a">${s.open} فاتورة غير مسددة: ${M(s.openAmt)}</span>`:'—'}</td><td>${lk?'<span class="pill">مقفلة</span>':y===next?'<span class="pill a">جاهزة للإقفال</span>':'<span class="muted small">مفتوحة</span>'}</td></tr>`};
+  const s=next?yrSum(next):null;
+  return `<section class="card"><h2>${l?'مقفل حتى '+fmtD(l):'لا توجد سنة مقفلة'}</h2><p>إقفال السنة يمنع حفظ أو تعديل أو حذف أي فاتورة أو سند قبض أو مصروف أو مخالفة أو قيد أو عقد مُغلق بتاريخ داخل السنة المقفلة، فأرقامها تثبت كما هي. ربح السنة ينتقل لوحده إلى «أرباح مرحّلة» في السنة التالية، فلا تحتاج قيد إقفال.</p>
+  ${next&&ad?`<div class="bar"><button class="btn p" data-a="yearLock" data-id="${next}">إقفال سنة ${next}</button>${s&&!s.bal?'<span class="late">الميزان غير متوازن: راجعه قبل الإقفال</span>':''}</div>`:''}${l&&ad?`<div class="bar" style="margin-top:8px"><button class="btn d" data-a="yearOpen">إعادة فتح سنة ${ly}</button></div>`:''}${!ad?'<p class="muted small">الإقفال وإعادة الفتح لمدير النظام فقط.</p>':''}</section>
+  <section class="card"><h2>السنوات</h2>${ys.length?`<div class="tw"><table><thead><tr><th>السنة</th><th class="r">الإيرادات</th><th class="r">المصروفات</th><th class="r">صافي الربح</th><th>الميزان</th><th>غير مسدد</th><th>الحالة</th></tr></thead><tbody>${ys.map(row).join('')}</tbody></table></div>`:'<p class="muted">لا توجد سنة سابقة منتهية بعد.</p>'}
+  ${(S.lockLog||[]).length?`<h3 style="margin-top:16px">السجل</h3><ul class="small">${S.lockLog.slice(-10).reverse().map(x=>`<li>${fmtD(x.d)}: ${esc(x.t)}${x.by?' — '+esc(x.by):''}</li>`).join('')}</ul>`:''}</section>`};
+const cf11=(t,l,yes)=>{openDlg('تأكيد',`<p>${esc(t)}</p>`,`<button class="btn p" id="yes">${l}</button><button class="btn" id="no">إلغاء</button>`);$('#yes').onclick=async()=>{try{await yes();dlg.close()}catch(e){}};$('#no').onclick=()=>dlg.close()};
+const lkLog=t=>[...(S.lockLog||[]),{d:today(),t,by:CU?.name||''}];
+EXTRA.yearLock=y=>{y=+y;const s=yrSum(y);cf11(`إقفال سنة ${y}؟ لن يمكن بعدها حفظ أو حذف أي مستند بتاريخ حتى 31/12/${y}.`+(s.open?` عليها ${s.open} فاتورة غير مسددة بـ ${money(s.openAmt)}، وسداد هذه الفواتير بعد الإقفال يتسجل بتاريخ ${y+1} عادي.`:'')+(s.bal?'':' تنبيه: الميزان غير متوازن.'),'نعم، أقفل '+y,async()=>{try{await putSettings({lockTo:y+'-12-31',lockLog:lkLog('إقفال سنة '+y)});toast('تم إقفال سنة '+y)}catch(e){}})};
+EXTRA.yearOpen=()=>{const l=lockTo();if(!l)return;const y=+l.slice(0,4);cf11(`إعادة فتح سنة ${y}؟ ستصبح مستنداتها قابلة للتعديل والحذف من جديد.`,'نعم، افتح '+y,async()=>{try{await putSettings({lockTo:(S.lockLog||[]).some(x=>x.t==='إقفال سنة '+(y-1))?(y-1)+'-12-31':'',lockLog:lkLog('إعادة فتح سنة '+y)});toast('أُعيد فتح سنة '+y)}catch(e){}})};

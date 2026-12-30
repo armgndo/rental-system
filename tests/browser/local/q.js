@@ -1,0 +1,2 @@
+const {Client}=require('pg');(async()=>{const c=new Client({host:'/tmp',port:54329,user:'postgres',password:'pw',database:process.env.DB||'postgres'});await c.connect();
+const sql=process.argv[2]==='-f'?require('fs').readFileSync(process.argv[3],'utf8'):process.argv[2];try{const r=await c.query(sql);const rs=Array.isArray(r)?r:[r];const last=rs[rs.length-1];console.log(JSON.stringify(last.rows||last.command).slice(0,3000))}catch(e){console.log('ERR',e.message,e.where||'',e.position||'')}await c.end()})();
